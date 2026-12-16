@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Salah Blocks demo</title>
+<meta name="claude:search" content="A tappable demo of a planner that splits the day into blocks from one Islamic prayer to the next. Plan tasks into blocks, run a focus timer, track prayers and see weekly stats. It looks like a phone app whose sky colour changes through the day.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1a1f3d;--mute:#5b6183;--line:#dfe2ef;--accent:#3346a8;--on:#fff;--soft:#e3e7f8;--warn:#a8325a;--bar:#2a78d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1228;--card:#191d3a;--ink:#e8eaf6;--mute:#a3a9cc;--line:#2c3157;--accent:#aab6ff;--on:#111854;--soft:#262d5c;--warn:#ff8fb3;--bar:#3987e5}}
+:root[data-theme=light]{--bg:#f4f6fb;--card:#fff;--ink:#1a1f3d;--mute:#5b6183;--line:#dfe2ef;--accent:#3346a8;--on:#fff;--soft:#e3e7f8;--warn:#a8325a;--bar:#2a78d6}
+:root[data-theme=dark]{--bg:#0f1228;--card:#191d3a;--ink:#e8eaf6;--mute:#a3a9cc;--line:#2c3157;--accent:#aab6ff;--on:#111854;--soft:#262d5c;--warn:#ff8fb3;--bar:#3987e5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 "Readex Pro",system-ui,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:460px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky{color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;border-radius:0 0 28px 28px;transition:background .8s}
+#sky button{color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ghost{background:rgba(255,255,255,.14);border:0;border-radius:999px;padding:6px 14px}
+.date{font-size:12px;text-align:right;opacity:.92}
+.ringwrap{position:relative;width:216px;margin:10px auto 6px;aspect-ratio:1}
+.ringwrap svg{width:100%;transform:rotate(-90deg)}
+.ringtext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.count{font-size:38px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1.15}
+#sky.compact .ringwrap,#sky.compact .try{display:none}
+#sky.compact .ribbon{margin-top:12px}
+.ribbon{position:relative;display:flex;gap:2px;height:30px}
+.ribbon button{border:0;padding:0;border-radius:4px;font-size:10px;overflow:hidden;white-space:nowrap;min-width:0;background:rgba(255,255,255,.2)}
+.ribbon button.cur{background:#fff;color:#1a1f3d!important;font-weight:600}
+.needle{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ffd36b;border-radius:2px;pointer-events:none}
+.try{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;font-size:12px}
+</style>
+<div class="app">
+<header id="sky">
+  <div class="top"><button class="ghost" id="cityBtn" data-act="settings">City</button><div class="date" id="date"></div></div>
+  <div class="ringwrap">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="5"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg>
+    <div class="ringtext"><div id="nextName"></div><div class="count" id="count"></div><div id="nextAt" style="font-size:13px"></div></div>
+  </div>
+  <div class="ribbon" id="ribbon"></div>
+  <div class="try" id="try"></div>
+</header>
+
+<style>
+main{padding:0 16px}
+h2{font-size:21px;font-weight:600;margin:20px 0 2px}h3{font-size:15px;font-weight:600;margin:18px 0 8px}
+.sub{color:var(--mute);font-size:13px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}.between{justify-content:space-between}
+.meter{height:8px;background:var(--soft);border-radius:8px;overflow:hidden;margin:10px 0 4px}
+.meter i{display:block;height:100%;background:var(--accent)}.meter i.over{background:var(--warn)}
+.btn{background:var(--accent);color:var(--on);border:0;border-radius:10px;padding:9px 14px;font-weight:500}
+.btn.alt{background:var(--soft);color:var(--ink)}.btn.sm{padding:5px 10px;font-size:13px}
+.task input[type=checkbox],.habit input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.task.done .t{text-decoration:line-through;color:var(--mute)}
+.meta{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.alert{border-left:4px solid var(--accent)}.alert.warn{border-color:var(--warn)}
+select,input[type=text],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.chip:disabled{opacity:.4;cursor:default}
+.handle{touch-action:none;cursor:grab;background:none;border:0;color:var(--mute);padding:6px 2px;font-size:18px}
+.block.drop{outline:2px dashed var(--accent)}
+.dragging{opacity:.4}
+.timer{font-size:72px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{margin:0}.tile b{display:block;font-size:26px;font-weight:500}
+.chart{position:relative}.chart svg{width:100%;display:block}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:3px 8px;border-radius:6px;transform:translate(-50%,-110%);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:3px 0;border-bottom:1px solid var(--line)}
+</style>
+<main id="main"></main>
+</div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}
+nav button{flex:1;max-width:92px;background:none;border:0;color:var(--mute);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--accent);font-weight:600}
+#sheet{position:fixed;inset:0;background:rgba(8,10,28,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#sheet.open{display:flex}
+#sheet form,#sheet .panel{background:var(--bg);width:100%;max-width:460px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+#sheet label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+</style>
+<nav id="nav"></nav>
+<div id="sheet" role="dialog" aria-modal="true"></div>
+<div id="ghost" style="position:fixed;display:none;pointer-events:none;z-index:20;background:var(--accent);color:var(--on);padding:6px 12px;border-radius:8px;font-size:13px"></div>
+
+<script>
+'use strict';
+const MIN=60000, HOUR=3600000, DAY=86400000;
+const CITIES={Delhi:[28.6139,77.2090,'Asia/Kolkata'],Mumbai:[19.0760,72.8777,'Asia/Kolkata'],Hyderabad:[17.3850,78.4867,'Asia/Kolkata'],Bengaluru:[12.9716,77.5946,'Asia/Kolkata'],Chennai:[13.0827,80.2707,'Asia/Kolkata'],Kolkata:[22.5726,88.3639,'Asia/Kolkata'],Lucknow:[26.8467,80.9462,'Asia/Kolkata'],Srinagar:[34.0837,74.7973,'Asia/Kolkata'],Kozhikode:[11.2588,75.7804,'Asia/Kolkata'],Makkah:[21.4225,39.8262,'Asia/Riyadh'],Dubai:[25.2048,55.2708,'Asia/Dubai'],London:[51.5074,-0.1278,'Europe/London']};
+// fajr angle, isha angle, isha minutes after maghrib, dhuhr adjustment
+const METHODS={'Karachi':[18,18,0,1],'Muslim World League':[18,17,0,1],'ISNA':[15,15,0,1],'Egyptian':[19.5,17.5,0,1],'Umm al-Qura':[18.5,0,90,0]};
+const PRAYERS=['Fajr','Dhuhr','Asr','Maghrib','Isha'];
+const BLOCKS=['Fajr','Duha','Dhuhr','Asr','Maghrib','Isha','Tahajjud'];
+const ENDS={Fajr:'Sunrise',Duha:'Dhuhr',Dhuhr:'Asr',Asr:'Maghrib',Maghrib:'Isha',Isha:'the last third',Tahajjud:'Fajr'};
+const ADHAN_END={Duha:1,Dhuhr:1,Asr:1,Maghrib:1,Tahajjud:1};
+const SKY={Fajr:['#1d2352','#5d5f9e'],Duha:['#1f5a96','#3d86bd'],Dhuhr:['#14508f','#2f7fc4'],Asr:['#6b3f17','#a96f22'],Maghrib:['#46234d','#a4494a'],Isha:['#121742','#2b3672'],Tahajjud:['#080b20','#1a2050']};
+
+/* ---------- prayer time calculation ---------- */
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI, fix=(a,m)=>((a%m)+m)%m;
+function solar(jd){
+  const d=jd-2451545, g=rad(357.529+0.98560028*d), q=280.459+0.98564736*d;
+  const L=rad(q+1.915*Math.sin(g)+0.020*Math.sin(2*g)), e=rad(23.439-0.00000036*d);
+  const ra=deg(Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)))/15;
+  let eqt=fix(q/15-ra,24); if(eqt>12) eqt-=24;
+  return {decl:Math.asin(Math.sin(e)*Math.sin(L)), eqt};
+}
+function calcTimes(y,m,d,lat,lon,methodName,hanafi,offsets={}){
+  const base=Date.UTC(y,m-1,d), jd=base/DAY+2440587.5, [fa,ia,iaMin,dhAdj]=METHODS[methodName], phi=rad(lat);
+  const solve=(altitudeOf,dir)=>{
+    let t=12-lon/15;
+    for(let i=0;i<4;i++){
+      const s=solar(jd+t/24), noon=12-lon/15-s.eqt;
+      if(!dir){t=noon;continue;}
+      const alt=altitudeOf(s.decl);
+      const c=(Math.sin(alt)-Math.sin(phi)*Math.sin(s.decl))/(Math.cos(phi)*Math.cos(s.decl));
+      if(c<-1||c>1) return NaN;
+      t=noon+dir*deg(Math.acos(c))/15;
+    }
+    return t;
+  };
+  const sunrise=solve(()=>rad(-0.833),-1), sunset=solve(()=>rad(-0.833),1), noon=solve(null,0);
+  const asr=solve(decl=>Math.atan(1/((hanafi?2:1)+Math.tan(Math.abs(phi-decl)))),1);
+  const night=24-(sunset-sunrise);
+  let fajr=solve(()=>rad(-fa),-1), isha=iaMin?sunset+iaMin/60:solve(()=>rad(-ia),1);
+  if(!(fajr>=sunrise-night/2)) fajr=sunrise-night/2;   // high-latitude fallback
+  if(!(isha<=sunset+night/2)) isha=sunset+night/2;
+  const at=(h,add=0)=>Math.round((base+h*HOUR)/MIN)*MIN+add*MIN;
+  return {Fajr:at(fajr,offsets.Fajr||0),Sunrise:at(sunrise),Dhuhr:at(noon,dhAdj+(offsets.Dhuhr||0)),Asr:at(asr,offsets.Asr||0),Maghrib:at(sunset,offsets.Maghrib||0),Isha:at(isha,offsets.Isha||0)};
+}
+
+/* ---------- state ---------- */
+const KEY='salahblocks.demo.v1';
+const fresh=()=>({settings:{city:'Delhi',method:'Karachi',hanafi:true,windDown:10,offsets:{}},tasks:[],prayers:{},habits:{},focus:{},notes:{},madeUp:0,nextId:1,seeded:false});
+let S=fresh();
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&saved.settings)S={...S,...saved};}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+let tab='home', offset=0, lastSig='', lastNow=null, dismissed='';
+const focus={length:25,left:null,running:false,taskId:'',note:''};
+const now=()=>Date.now()+offset;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const city=()=>CITIES[S.settings.city]||CITIES.Delhi;
+const fmt=(t,o)=>new Intl.DateTimeFormat('en-IN',{timeZone:city()[2],...o}).format(t);
+const clock=t=>fmt(t,{hour:'numeric',minute:'2-digit',hour12:true});
+const dur=m=>m<60?m+'m':Math.floor(m/60)+'h '+(m%60)+'m';
+function localDate(t){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:city()[2],year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+const addDays=(key,n)=>new Date(Date.parse(key+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
+const cache={};
+function timesFor(key){
+  const s=S.settings, id=[key,s.city,s.method,s.hanafi,JSON.stringify(s.offsets)].join('|');
+  if(!cache[id]){const [y,m,d]=key.split('-').map(Number);cache[id]=calcTimes(y,m,d,city()[0],city()[1],s.method,s.hanafi,s.offsets);}
+  return cache[id];
+}
+function day(){
+  const t=now(); let key=localDate(t);
+  if(t<timesFor(key).Fajr) key=addDays(key,-1);
+  const T=timesFor(key), nextFajr=timesFor(addDays(key,1)).Fajr;
+  const last=nextFajr-(nextFajr-T.Maghrib)/3;
+  const edges=[T.Fajr,T.Sunrise,T.Dhuhr,T.Asr,T.Maghrib,T.Isha,last,nextFajr];
+  const blocks=BLOCKS.map((name,i)=>({name,start:edges[i],end:edges[i+1],min:Math.round((edges[i+1]-edges[i])/MIN)}));
+  const cur=blocks.find(b=>t>=b.start&&t<b.end)||blocks[6];
+  const adhans=[...PRAYERS.map(p=>({name:p,at:T[p]})),{name:'Fajr',at:nextFajr}];
+  const next=adhans.find(a=>a.at>t)||adhans[5];
+  const prev=[...adhans].reverse().find(a=>a.at<=t);
+  return {t,key,T,blocks,cur,next,prev};
+}
+const tasksOn=key=>S.tasks.filter(x=>x.date===key);
+function freeMin(b,D){
+  const left=Math.floor((b.end-Math.max(D.t,b.start))/MIN);
+  const planned=tasksOn(D.key).filter(x=>!x.done&&x.block===b.name).reduce((a,x)=>a+x.min,0);
+  return Math.max(0,left-(ADHAN_END[b.name]?S.settings.windDown:0)-planned);
+}
+function seed(){
+  if(S.seeded) return;
+  const D=day(), add=(title,block,min,pri,must,niyyah='')=>S.tasks.push({id:S.nextId++,date:D.key,title,block,min,pri,must,niyyah,done:false});
+  add('Deep work: product spec','Duha',90,'High',true,'Build something that benefits people');
+  add('Reply to messages','Dhuhr',30,'Medium',false);
+  add('Review the day\'s budget','Asr',25,'Low',true);
+  add('Family time','Maghrib',45,'High',false,'Keep ties of kinship');
+  add('Plan tomorrow','Isha',15,'Medium',false);
+  S.seeded=true; save();
+}
+
+/* ---------- views ---------- */
+function taskRow(x,extra='',handle=false){
+  return `<div class="card task row ${x.done?'done':''}" data-task="${x.id}">
+    ${handle?`<button class="handle" data-drag="${x.id}" aria-label="Drag to another block">⠿</button>`:''}
+    <input type="checkbox" data-act="toggle" data-id="${x.id}" ${x.done?'checked':''} aria-label="Done: ${esc(x.title)}">
+    <div class="grow"><div class="t">${esc(x.title)}</div>
+    <div class="meta">${dur(x.min)}, ${x.pri.toLowerCase()} priority${x.must?', finish before '+ENDS[x.block]:''}</div>
+    ${x.niyyah?`<div class="meta">Niyyah: ${esc(x.niyyah)}</div>`:''}</div>${extra}</div>`;
+}
+function banner(D){
+  const toNext=D.next.at-D.t, since=D.prev?D.t-D.prev.at:Infinity;
+  if(toNext<=S.settings.windDown*MIN) return {id:'wind'+D.next.at,cls:'warn',title:`${D.next.name} is close`,text:'Finish up, save your work and make wudu.'};
+  if(since<15*MIN) return {id:'adhan'+D.prev.at,cls:'warn',title:`It's time for ${D.prev.name}`,text:focus.note||'Pause here and pray.'};
+  if(since<45*MIN){
+    const next=tasksOn(D.key).filter(x=>x.block===D.cur.name&&!x.done).map(x=>x.title);
+    return {id:'reset'+D.prev.at,cls:'',title:'What is your next intention?',text:next.length?'Up next: '+next.join(', '):'Nothing planned yet for this block.'};
+  }
+  return null;
+}
+function homeView(D){
+  const b=D.cur, here=tasksOn(D.key).filter(x=>x.block===b.name);
+  const ended=D.blocks.filter(x=>x.end<=D.t).map(x=>x.name);
+  const left=S.tasks.filter(x=>!x.done&&((x.date===D.key&&ended.includes(x.block))||(x.date<D.key&&x.date>=addDays(D.key,-7))));
+  const a=banner(D);
+  return `${a&&dismissed!==a.id?`<div class="card alert ${a.cls} row" role="status"><div class="grow"><b>${a.title}</b><div class="meta">${esc(a.text)}</div></div><button class="btn alt sm" data-act="dismiss" data-id="${a.id}">OK</button></div>`:''}
+  <h2>${b.name} block</h2><p class="sub">${clock(b.start)} to ${ENDS[b.name]}, ${dur(b.min)}</p>
+  <div class="meter"><i id="spentBar"></i></div><div class="row between meta"><span id="spent"></span><span id="left"></span></div>
+  ${here.map(x=>taskRow(x)).join('')||'<div class="card">Nothing planned for this block.</div>'}
+  <button class="btn" data-act="add" data-block="${b.name}">Add task</button>
+  ${left.length?`<h3>Left over</h3>`+left.map(x=>taskRow(x,`<button class="btn alt sm" data-act="here" data-id="${x.id}">Move here</button>`)).join(''):''}
+  <p class="sub" style="margin-top:16px">Sample tasks are filled in to start you off. Delete them in Planner.</p>`;
+}
+function plannerView(D){
+  return `<h2>Planner</h2><p class="sub">Drag ⠿ to move a task, or use the menu under it.</p>`+D.blocks.map(b=>{
+    const list=tasksOn(D.key).filter(x=>x.block===b.name), over=b.end<=D.t;
+    const planned=list.filter(x=>!x.done).reduce((a,x)=>a+x.min,0);
+    const room=Math.max(0,Math.floor((b.end-Math.max(D.t,b.start))/MIN)-(ADHAN_END[b.name]?S.settings.windDown:0));
+    return `<section class="card block" data-block="${b.name}"><div class="row between"><div><b>${b.name} to ${ENDS[b.name]}: ${dur(b.min)}</b>
+      <div class="meta">${clock(b.start)}, ${over?'ended':dur(freeMin(b,D))+' free'}</div></div>
+      ${over?'':`<button class="btn alt sm" data-act="add" data-block="${b.name}">Add task</button>`}</div>
+      ${over?'':`<div class="meter"><i class="${planned>room?'over':''}" style="width:${room?Math.min(100,planned/room*100):planned?100:0}%"></i></div>`}
+      ${list.map(x=>taskRow(x,`<button class="btn alt sm" data-act="del" data-id="${x.id}" aria-label="Delete ${esc(x.title)}">✕</button>`,true)
+        +`<select data-act="move" data-id="${x.id}" aria-label="Move ${esc(x.title)}">${D.blocks.filter(o=>o.end>D.t||o.name===x.block).map(o=>`<option ${o.name===x.block?'selected':''} value="${o.name}">In ${o.name} block</option>`).join('')}</select>`).join('')}
+    </section>`;}).join('');
+}
+function session(D){
+  const b=D.cur, room=Math.floor((b.end-D.t)/MIN)-(ADHAN_END[b.name]?S.settings.windDown:0);
+  return {room,min:Math.max(0,Math.min(focus.length,room))};
+}
+function focusView(D){
+  const s=session(D), list=tasksOn(D.key).filter(x=>x.block===D.cur.name&&!x.done);
+  return `<h2>Focus</h2><p class="sub">Sessions stop early enough to leave you ready for ${ENDS[D.cur.name]}.</p>
+  <div class="timer" id="timer"></div>
+  <p class="sub" style="text-align:center">${focus.note||(s.min===0?`No room left before ${ENDS[D.cur.name]}. Make wudu.`:s.min<focus.length?`Shortened to ${s.min} minutes to fit this block.`:`Fits inside the ${D.cur.name} block.`)}</p>
+  <div class="chips" style="justify-content:center;margin:12px 0">${[15,25,50].map(n=>`<button class="chip" aria-pressed="${focus.length===n}" data-act="len" data-id="${n}">${n} min</button>`).join('')}</div>
+  <select data-act="ftask" aria-label="Task to focus on"><option value="">No particular task</option>${list.map(x=>`<option value="${x.id}" ${String(x.id)===focus.taskId?'selected':''}>${esc(x.title)}</option>`).join('')}</select>
+  <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-act="start" ${s.min===0&&!focus.running?'disabled':''}>${focus.running?'Pause':focus.left?'Resume':'Start focus'}</button><button class="btn alt" data-act="reset">Reset</button></div>`;
+}
+function ibadahView(D){
+  const log=S.prayers[D.key]||{}, h=S.habits[D.key]||{};
+  const missed=Object.values(S.prayers).reduce((a,d)=>a+Object.values(d).filter(p=>p.status==='Missed').length,0);
+  const habit=(k,label)=>`<label class="card habit row"><input type="checkbox" data-act="habit" data-id="${k}" ${h[k]?'checked':''}><span>${label}</span></label>`;
+  return `<h2>Ibadah</h2><p class="sub">Today's prayers</p>`+PRAYERS.map(p=>{
+    const l=log[p]||{}, due=D.T[p]<=D.t;
+    const chip=(k,v,label)=>`<button class="chip" ${due?'':'disabled'} aria-pressed="${l[k]===v}" data-act="pray" data-p="${p}" data-k="${k}">${label||v}</button>`;
+    return `<div class="card"><div class="row between"><b>${p}</b><span class="meta">${due?clock(D.T[p]):'at '+clock(D.T[p])}</span></div>
+    <div class="chips" style="margin-top:8px">${['On time','Late','Missed'].map(v=>chip('status',v)).join('')}${chip('jamaah',true,'Jamaʿah')}${chip('sunnah',true,'Sunnah')}</div></div>`;}).join('')
+  +`<h3>Daily habits</h3>${habit('morning','Morning adhkar')}${habit('duha','Duha prayer')}${habit('evening','Evening adhkar')}${habit('witr','Witr')}
+  <div class="card row"><div class="grow">Quran pages<div class="meta">Goal: 4 a day</div></div><button class="btn alt sm" data-act="quran" data-id="-1" aria-label="One page less">−</button><b>${h.quran||0}</b><button class="btn alt sm" data-act="quran" data-id="1" aria-label="One page more">+</button></div>
+  <h3>Qaḍāʾ</h3><div class="card row"><div class="grow">${Math.max(0,missed-S.madeUp)} prayers to make up</div><button class="btn alt sm" data-act="madeup" ${missed-S.madeUp>0?'':'disabled'}>Made up one</button></div>`;
+}
+function bars(rows,max,unit){
+  const W=320,H=150,base=126,slot=W/rows.length,bw=Math.min(24,slot-8);
+  let g=[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${base-f*108}" y2="${base-f*108}" stroke="var(--line)"/>`).join('');
+  g+=`<text x="0" y="13" font-size="10" fill="var(--mute)">${max} ${unit==='of 5'?'prayers':unit}</text>`;
+  rows.forEach((r,i)=>{
+    const h=r.v/max*108, x=i*slot+(slot-bw)/2, y=base-h, k=Math.min(4,h);
+    if(h>0) g+=`<path fill="var(--bar)" d="M${x} ${base}V${y+k}q0 ${-k} ${k} ${-k}H${x+bw-k}q${k} 0 ${k} ${k}V${base}Z"/>`;
+    g+=`<text x="${x+bw/2}" y="143" text-anchor="middle" font-size="10" fill="var(--mute)">${r.l}</text>`;
+    g+=`<rect x="${i*slot}" y="0" width="${slot}" height="${H}" fill="transparent" tabindex="0" data-tip="${r.l}: ${r.v} ${unit}" data-x="${(x+bw/2)/W*100}" data-y="${y/H*100}" aria-label="${r.l}: ${r.v} ${unit}"/>`;
+  });
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div><details><summary class="meta">Show numbers</summary><table>${rows.map(r=>`<tr><td>${r.l}</td><td>${r.v} ${unit}</td></tr>`).join('')}</table></details>`;
+}
+function insightsView(D){
+  const log=S.prayers[D.key]||{}, h=S.habits[D.key]||{}, f=S.focus[D.key]||{}, list=tasksOn(D.key);
+  const onTime=k=>Object.values(S.prayers[k]||{}).filter(p=>p.status==='On time').length;
+  const keys=[6,5,4,3,2,1,0].map(n=>addDays(D.key,-n));
+  const real=keys.filter(k=>S.prayers[k]&&Object.keys(S.prayers[k]).length).length>=2;
+  const sample=[3,4,4,2,5,4,3];
+  const week=keys.map((k,i)=>({l:new Date(k+'T00:00:00Z').toLocaleDateString('en',{weekday:'short',timeZone:'UTC'}),v:real?onTime(k):sample[i]}));
+  const byBlock=BLOCKS.map(n=>({l:n==='Tahajjud'?'Night':n,v:f[n]||0}));
+  const total=byBlock.reduce((a,x)=>a+x.v,0);
+  const tile=(v,l)=>`<div class="card tile"><b>${v}</b><span class="meta">${l}</span></div>`;
+  return `<h2>Insights</h2><p class="sub">Today</p><div class="tiles" style="margin-top:8px">
+  ${tile(Object.values(log).filter(p=>p.status==='On time').length+'/5','prayers on time')}${tile(list.filter(x=>x.done).length+'/'+list.length,'tasks done')}${tile(total+'m','focused')}${tile(h.quran||0,'Quran pages')}</div>
+  <h3>Prayers on time, last 7 days</h3>${real?'':'<p class="sub"><b>Sample week.</b> Your own numbers replace it after two days of logging.</p>'}<div class="card">${bars(week,5,'of 5')}</div>
+  <h3>Focus minutes by block, today</h3><div class="card">${total?bars(byBlock,Math.max(...byBlock.map(x=>x.v)),'min'):'Finish or pause a focus session to see this.'}</div>
+  <h3>Muhasaba: evening review</h3><textarea rows="3" data-act="note" aria-label="Tonight's reflection" placeholder="What did you delay today, and why?">${esc(S.notes[D.key]||'')}</textarea>
+  <button class="btn alt" data-act="carry" style="margin-top:8px">Carry unfinished tasks to tomorrow</button>`;
+}
+const VIEWS={home:homeView,planner:plannerView,focus:focusView,ibadah:ibadahView,insights:insightsView};
+
+/* ---------- rendering ---------- */
+const $=id=>document.getElementById(id);
+const ICONS={home:'M3 11l9-7 9 7M6 10v10h12V10',planner:'M4 6h16M4 12h16M4 18h10',focus:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',ibadah:'M5 21V11c0-4 3-6 7-9 4 3 7 5 7 9v10M9 21v-4a3 3 0 0 1 6 0v4',insights:'M5 20v-7M12 20V4M19 20v-10'};
+function render(){
+  const D=day();
+  $('nav').innerHTML=Object.keys(VIEWS).map(k=>`<button data-act="tab" data-id="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+  const sky=$('sky'); sky.className=tab==='home'?'':'compact';
+  sky.style.background=`linear-gradient(${SKY[D.cur.name][0]},${SKY[D.cur.name][1]})`;
+  $('cityBtn').textContent=S.settings.city+' ▾';
+  let hijri=''; try{hijri=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:city()[2]}).format(D.t)}catch(e){}
+  $('date').innerHTML=`${fmt(D.t,{weekday:'short',day:'numeric',month:'short'})}<br>${hijri}`;
+  $('ribbon').innerHTML=D.blocks.map(b=>`<button style="flex:${b.min} 1 0" class="${b===D.cur?'cur':''}" data-act="peek" data-id="${b.name}" aria-label="Preview ${b.name} block">${b.min>130?b.name:b.name[0]}</button>`).join('')+'<span class="needle" id="needle"></span>';
+  $('try').innerHTML=`<button class="ghost" data-act="try" data-id="wind">Try wind-down</button><button class="ghost" data-act="try" data-id="adhan">Try adhan</button>${offset?`<button class="ghost" data-act="live">Previewing ${clock(D.t)}. Back to now</button>`:''}`;
+  $('main').innerHTML=VIEWS[tab](D);
+  lastSig=signature(D);
+  paint(D);
+}
+const signature=D=>{const a=banner(D);return [D.key,D.cur.name,D.next.at,a&&a.id].join('|')};
+function paint(D){
+  const s=Math.max(0,Math.floor((D.next.at-D.t)/1000));
+  $('nextName').textContent=D.next.name+' in';
+  $('count').textContent=`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  $('nextAt').textContent='at '+clock(D.next.at);
+  const spent=Math.min(1,Math.max(0,(D.t-D.cur.start)/(D.cur.end-D.cur.start)));
+  $('arc').setAttribute('stroke-dasharray',spent*100+' 100');
+  const first=D.blocks[0].start, span=D.blocks[6].end-first;
+  if($('needle')) $('needle').style.left=Math.min(100,Math.max(0,(D.t-first)/span*100))+'%';
+  if($('spentBar')){const used=Math.floor((D.t-D.cur.start)/MIN);$('spentBar').style.width=spent*100+'%';$('spent').textContent=dur(used)+' spent';$('left').textContent=dur(D.cur.min-used)+' left';}
+  if($('timer')){const sec=focus.left??session(D).min*60;$('timer').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(Math.floor(sec%60)).padStart(2,'0');}
+}
+function logFocus(){
+  if(focus.total==null||focus.left==null) return;
+  const mins=Math.floor((focus.total-focus.left)/60)-focus.logged;
+  if(mins>0){const f=S.focus[focus.key]||(S.focus[focus.key]={});f[focus.block]=(f[focus.block]||0)+mins;focus.logged+=mins;save();}
+}
+function stopFocus(){focus.running=false;focus.left=null;focus.total=null;focus.note='';}
+function tick(){
+  const D=day(), step=lastNow==null?0:Math.min(5000,Math.max(0,D.t-lastNow));
+  let redraw=false;
+  if(focus.running){
+    const crossed=[D.T.Fajr,...PRAYERS.map(p=>D.T[p])].find(a=>a>lastNow&&a<=D.t);
+    focus.left=Math.max(0,focus.left-step/1000);
+    if(crossed){focus.running=false;focus.note='Your focus timer paused for the adhan.';logFocus();redraw=true;}
+    else if(focus.left===0){focus.running=false;logFocus();focus.left=null;focus.note='Session done. Well used.';redraw=true;}
+  }
+  lastNow=D.t;
+  if(redraw||signature(D)!==lastSig){
+    const typing=document.activeElement&&/TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if(!typing) return render();
+  }
+  paint(D);
+}
+
+/* ---------- actions ---------- */
+function closeSheet(){$('sheet').className='';$('sheet').innerHTML='';}
+function openSheet(html){$('sheet').innerHTML=html;$('sheet').className='open';}
+function addSheet(block){
+  const D=day();
+  openSheet(`<form id="addForm"><h3 style="margin-top:0">Add task</h3>
+  <label for="ft">Task</label><input type="text" id="ft" required maxlength="80" autocomplete="off">
+  <label for="fm">Minutes</label><input type="number" id="fm" required min="1" max="600" value="25" inputmode="numeric">
+  <label for="fb">Block</label><select id="fb">${D.blocks.filter(b=>b.end>D.t).map(b=>`<option ${b.name===block?'selected':''}>${b.name}</option>`).join('')}</select>
+  <label for="fp">Priority</label><select id="fp"><option>High</option><option selected>Medium</option><option>Low</option></select>
+  <label class="row"><input type="checkbox" id="fx"> Must finish before the next boundary</label>
+  <label for="fn">Niyyah (optional)</label><input type="text" id="fn" maxlength="120">
+  <div class="row" style="margin-top:14px"><button class="btn" type="submit">Add</button><button class="btn alt" type="button" data-act="close">Cancel</button></div></form>`);
+}
+let pending=null;
+/** Places a task in a block, asking first if it won't fit. */
+function place(task,block){
+  const D=day(), others={...task}, b=D.blocks.find(x=>x.name===block);
+  const wasIn=S.tasks.indexOf(task); if(wasIn>=0) S.tasks.splice(wasIn,1);
+  const free=freeMin(b,D);
+  const next=D.blocks.find(x=>x.start>=b.end&&x.name!=='Tahajjud'&&freeMin(x,D)>=task.min);
+  if(wasIn>=0) S.tasks.splice(wasIn,0,task);
+  const commit=name=>{task.block=name;task.date=D.key;if(!S.tasks.includes(task))S.tasks.push(task);save();closeSheet();render();};
+  if(task.done||task.min<=free) return commit(block);
+  pending={commit,block,next:next&&next.name,old:others};
+  openSheet(`<div class="panel"><h3 style="margin-top:0">It won't fit</h3>
+  <p>This ${task.min}-min task won't fit before ${ENDS[block]} (${dur(free)} free).${next?` Move it to the ${next.name} block?`:''}</p>
+  <div class="row" style="flex-wrap:wrap">${next?`<button class="btn" data-act="fit" data-id="next">Move to ${next.name}</button>`:''}<button class="btn alt" data-act="fit" data-id="keep">Keep in ${block}</button><button class="btn alt" data-act="fit" data-id="cancel">Cancel</button></div></div>`);
+}
+function settingsSheet(){
+  const s=S.settings, D=day(), opt=(list,sel)=>list.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
+  openSheet(`<div class="panel"><h3 style="margin-top:0">Prayer time settings</h3>
+  <label for="sc">City</label><select id="sc" data-act="set" data-k="city">${opt(Object.keys(CITIES),s.city)}</select>
+  <label for="sm">Calculation method</label><select id="sm" data-act="set" data-k="method">${opt(Object.keys(METHODS),s.method)}</select>
+  <label for="sa">Asr</label><select id="sa" data-act="set" data-k="hanafi"><option value="1" ${s.hanafi?'selected':''}>Hanafi</option><option value="0" ${s.hanafi?'':'selected'}>Shafiʿi, Maliki, Hanbali</option></select>
+  <label for="sw">Wind-down before adhan</label><select id="sw" data-act="set" data-k="windDown">${[10,15].map(n=>`<option value="${n}" ${s.windDown===n?'selected':''}>${n} minutes</option>`).join('')}</select>
+  <label>Match your masjid (minutes)</label>${PRAYERS.map(p=>`<div class="row" style="margin:4px 0"><span class="grow">${p}, ${clock(D.T[p])}</span><button class="btn alt sm" data-act="off" data-p="${p}" data-id="-1" aria-label="${p} one minute earlier">−</button><span>${s.offsets[p]||0}</span><button class="btn alt sm" data-act="off" data-p="${p}" data-id="1" aria-label="${p} one minute later">+</button></div>`).join('')}
+  <div class="row between" style="margin-top:14px"><button class="btn" data-act="close">Done</button><button class="btn alt sm" data-act="wipe">Reset demo data</button></div></div>`);
+}
+const find=id=>S.tasks.find(x=>x.id===Number(id));
+function jump(t){stopFocusIfIdle();offset=t-Date.now();lastNow=null;dismissed='';render();}
+function stopFocusIfIdle(){if(!focus.running) stopFocus();}
+document.addEventListener('click',e=>{
+  if(e.target.id==='sheet'){pending=null;closeSheet();return render();}
+  const el=e.target.closest('[data-act]'); if(!el||/SELECT|TEXTAREA/.test(el.tagName)) return;
+  const {act,id,p,k,block}=el.dataset, D=day();
+  if(act==='tab'){tab=id;window.scrollTo(0,0);}
+  else if(act==='settings') return settingsSheet();
+  else if(act==='close') closeSheet();
+  else if(act==='add') return addSheet(block);
+  else if(act==='toggle'){const x=find(id);x.done=!x.done;}
+  else if(act==='del') S.tasks=S.tasks.filter(x=>x.id!==Number(id));
+  else if(act==='here'){return place(find(id),D.cur.name);}
+  else if(act==='dismiss') dismissed=id;
+  else if(act==='fit'){
+    const q=pending;pending=null;
+    if(id==='cancel'){closeSheet();return render();}
+    return q.commit(id==='next'?q.next:q.block);
+  }
+  else if(act==='peek'){const b=D.blocks.find(x=>x.name===id);return jump(b.start+(b.end-b.start)*.4);}
+  else if(act==='try'){
+    const n=D.next.at-D.t>2*MIN?D.next.at:timesFor(addDays(D.key,1)).Fajr;
+    if(id==='wind') return jump(n-(S.settings.windDown-2)*MIN);
+    stopFocus(); jump(n-8000); startFocus(); return render();
+  }
+  else if(act==='live'){offset=0;lastNow=null;dismissed='';stopFocusIfIdle();}
+  else if(act==='len'){logFocus();stopFocus();focus.length=Number(id);}
+  else if(act==='start'){if(focus.running){focus.running=false;logFocus();}else startFocus();}
+  else if(act==='reset'){logFocus();stopFocus();}
+  else if(act==='pray'){
+    const log=S.prayers[D.key]||(S.prayers[D.key]={}), l=log[p]||(log[p]={});
+    const v=k==='status'?el.textContent:true; l[k]=l[k]===v?undefined:v;
+  }
+  else if(act==='habit'){const h=S.habits[D.key]||(S.habits[D.key]={});h[id]=el.checked;}
+  else if(act==='quran'){const h=S.habits[D.key]||(S.habits[D.key]={});h.quran=Math.max(0,(h.quran||0)+Number(id));}
+  else if(act==='madeup') S.madeUp++;
+  else if(act==='off'){const o=S.settings.offsets;o[p]=Math.max(-30,Math.min(30,(o[p]||0)+Number(id)));save();render();return settingsSheet();}
+  else if(act==='wipe'){S=fresh();offset=0;stopFocus();seed();closeSheet();}
+  else if(act==='carry') tasksOn(D.key).filter(x=>!x.done).forEach(x=>x.date=addDays(D.key,1));
+  else return;
+  save();render();
+});
+function startFocus(){
+  const D=day();
+  if(focus.left==null){
+    const s=session(D);
+    // The adhan demo starts a few seconds out, inside the wind-down, so give it a short run.
+    const secs=s.min>0?s.min*60:(D.next.at-D.t<MIN?60:0);
+    if(!secs) return;
+    focus.left=secs;focus.total=secs;focus.logged=0;focus.key=D.key;focus.block=D.cur.name;
+  }
+  focus.running=true;focus.note='';lastNow=D.t;
+}
+document.addEventListener('change',e=>{
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const {act,id,k}=el.dataset;
+  if(act==='move') return place(find(id),el.value);
+  if(act==='ftask') focus.taskId=el.value;
+  if(act==='set'){
+    S.settings[k]=k==='hanafi'?el.value==='1':k==='windDown'?Number(el.value):el.value;
+    stopFocus();save();render();settingsSheet();
+  }
+});
+document.addEventListener('input',e=>{if(e.target.dataset.act==='note'){S.notes[day().key]=e.target.value;save();}});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const title=$('ft').value.trim(), min=Math.round(Number($('fm').value));
+  if(!title||!(min>0)) return;
+  place({id:S.nextId++,title,min,block:$('fb').value,pri:$('fp').value,must:$('fx').checked,niyyah:$('fn').value.trim(),done:false},$('fb').value);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){pending=null;closeSheet();}});
+// chart tooltips
+function tip(e){
+  const r=e.target.closest&&e.target.closest('[data-tip]'); const old=$('tip'); if(old) old.remove(); if(!r) return;
+  const d=document.createElement('div');d.id='tip';d.textContent=r.dataset.tip;d.style.left=Math.min(85,Math.max(15,r.dataset.x))+'%';d.style.top=Math.max(20,r.dataset.y)+'%';
+  r.closest('.chart').appendChild(d);
+}
+['pointerover','pointerdown','focusin'].forEach(n=>document.addEventListener(n,tip));
+// drag a task between blocks (works with touch)
+let drag=null;
+const blockUnder=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest('section[data-block]');};
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('[data-drag]'); if(!h) return;
+  e.preventDefault();drag=find(h.dataset.drag);h.setPointerCapture(e.pointerId);
+  h.closest('.task').classList.add('dragging');$('ghost').textContent=drag.title;moveGhost(e);$('ghost').style.display='block';
+});
+function moveGhost(e){$('ghost').style.left=(e.clientX+10)+'px';$('ghost').style.top=(e.clientY-20)+'px';}
+document.addEventListener('pointermove',e=>{
+  if(!drag) return; moveGhost(e);
+  if(e.clientY<90) window.scrollBy(0,-14); if(e.clientY>window.innerHeight-130) window.scrollBy(0,14);
+  document.querySelectorAll('.block.drop').forEach(x=>x.classList.remove('drop'));
+  const b=blockUnder(e); if(b) b.classList.add('drop');
+});
+function endDrag(e){
+  if(!drag) return;
+  const task=drag, b=e.type==='pointerup'&&blockUnder(e); drag=null;$('ghost').style.display='none';
+  const D=day(), target=b&&D.blocks.find(x=>x.name===b.dataset.block);
+  if(target&&target.name!==task.block&&target.end>D.t) place(task,target.name); else render();
+}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+
+seed();render();setInterval(tick,1000);
+</script>
+</body>
+</html>
