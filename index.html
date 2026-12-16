@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Salah Blocks demo</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Ctitle%3ESalah%20Blocks%3C/title%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22%233346a8%22/%3E%3Cpath%20fill%3D%22%23ffd36b%22%20d%3D%22M13%2022.5C13%2016%2019%2013%2024%208.5C29%2013%2035%2016%2035%2022.5Z%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2225%22%20width%3D%2222%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23fff%22/%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M13%2035.5a2%202%200%200%201%202-2h18a2%202%200%200%201%202%202V37a2.5%202.5%200%200%201-2.5%202.5h-17A2.5%202.5%200%200%201%2013%2037z%22/%3E%3C/svg%3E">
 <meta name="claude:search" content="A tappable demo of a planner that splits the day into blocks from one Islamic prayer to the next. Plan tasks into blocks, run a focus timer, track prayers and see weekly stats. It looks like a phone app whose sky colour changes through the day.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -38,7 +39,8 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:f
 </style>
 <div class="app">
 <header id="sky">
-  <div class="top"><button class="ghost" id="cityBtn" data-act="settings">City</button><div class="date" id="date"></div></div>
+  <div class="top"><div class="brand"><span class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#ffd36b" d="M13 22.5C13 16 19 13 24 8.5C29 13 35 16 35 22.5Z"/><rect x="13" y="25" width="22" height="6" rx="2" fill="#fff"/><path fill="#fff" d="M13 35.5a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2V37a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 13 37z"/></svg></span>Salah Blocks</div><button class="ghost" id="cityBtn" data-act="settings">City</button></div>
+  <div class="date" id="date"></div>
   <div class="ringwrap">
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="5"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg>
     <div class="ringtext"><div id="nextName"></div><div class="count" id="count"></div><div id="nextAt" style="font-size:13px"></div></div>
@@ -88,9 +90,79 @@ nav button[aria-current=page]{color:var(--accent);font-weight:600}
 #sheet form,#sheet .panel{background:var(--bg);width:100%;max-width:460px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
 #sheet label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 </style>
+<style id="clay">
+/* Claymorphism: soft raised shapes from an inner highlight, an inner shade and a drop shadow. Colours are the tokens above. */
+:root{--hi:rgba(255,255,255,.9);--lo:rgba(51,70,168,.17);--drop:rgba(51,70,168,.24)}
+@media (prefers-color-scheme:dark){:root{--hi:rgba(170,182,255,.14);--lo:rgba(0,0,0,.45);--drop:rgba(0,0,0,.5)}}
+:root[data-theme=light]{--hi:rgba(255,255,255,.9);--lo:rgba(51,70,168,.17);--drop:rgba(51,70,168,.24)}
+:root[data-theme=dark]{--hi:rgba(170,182,255,.14);--lo:rgba(0,0,0,.45);--drop:rgba(0,0,0,.5)}
+:root{
+--clay:inset 3px 3px 7px var(--hi),inset -5px -5px 10px var(--lo),0 10px 20px -6px var(--drop);
+--clay-sm:inset 2px 2px 4px var(--hi),inset -2px -3px 6px var(--lo),0 5px 10px -3px var(--drop);
+--dent:inset 3px 3px 6px var(--lo),inset -3px -3px 6px var(--hi);
+--puff:inset 2px 2px 5px rgba(255,255,255,.35),inset -3px -4px 7px rgba(0,0,0,.24),0 7px 12px -4px var(--drop);
+--press:inset 3px 3px 7px rgba(0,0,0,.3),inset -2px -2px 5px rgba(255,255,255,.25);
+--sky-clay:inset 2px 2px 5px rgba(255,255,255,.28),inset -2px -3px 6px rgba(0,0,0,.22),0 5px 10px rgba(0,0,0,.2);
+--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%23111854' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
+:root[data-theme=dark]{--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%23111854' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+
+/* header and logo */
+#sky{border-radius:0 0 40px 40px;box-shadow:inset 6px 6px 18px rgba(255,255,255,.14),inset -8px -12px 24px rgba(0,0,0,.28),0 14px 26px -12px var(--drop)}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;white-space:nowrap}
+.logo{display:block;width:40px;height:40px;border-radius:13px;background:#3346a8;box-shadow:inset 2px 2px 5px rgba(255,255,255,.35),inset -3px -4px 7px rgba(0,0,0,.3),0 6px 12px rgba(0,0,0,.28)}
+.logo svg{display:block;width:100%}
+.date{display:flex;justify-content:center;gap:14px;margin-top:10px}
+.ghost{background:rgba(255,255,255,.16);box-shadow:var(--sky-clay)}
+.ghost:active{transform:translateY(1px);box-shadow:var(--press)}
+
+/* countdown dial and block ribbon */
+.ringwrap{margin:16px auto 14px}
+.ringwrap::before,.ringwrap::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.07)}
+.ringwrap::before{inset:-4px;box-shadow:inset 5px 5px 12px rgba(255,255,255,.2),inset -7px -9px 16px rgba(0,0,0,.24),0 14px 26px rgba(0,0,0,.24)}
+.ringwrap::after{inset:23px;box-shadow:inset 4px 4px 10px rgba(255,255,255,.2),inset -5px -7px 14px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.24)}
+.ringwrap svg{position:relative;z-index:1}.ringtext{z-index:2}
+.ribbon{gap:4px;height:34px}
+.ribbon button{border-radius:11px;box-shadow:inset 1px 1px 3px rgba(255,255,255,.35),inset -2px -2px 5px rgba(0,0,0,.22),0 4px 7px rgba(0,0,0,.18)}
+.ribbon button.cur{box-shadow:inset 2px 2px 4px #fff,inset -2px -3px 6px rgba(51,70,168,.35),0 5px 10px rgba(0,0,0,.28)}
+
+/* cards */
+.card{border:0;border-radius:22px;padding:14px;margin:12px 0;box-shadow:var(--clay)}
+.card .card{border-radius:18px;margin:10px 0 0;box-shadow:var(--clay-sm)}
+.card.alert{box-shadow:inset 6px 0 0 var(--accent),var(--clay)}
+.card.alert.warn{box-shadow:inset 6px 0 0 var(--warn),var(--clay)}
+.tiles{gap:12px}.tiles .tile{margin:0}
+
+/* buttons, chips, fields */
+.btn{border-radius:999px;padding:10px 17px;box-shadow:var(--puff);transition:transform .12s,box-shadow .12s}
+.btn.sm{padding:6px 13px}
+.btn.alt{box-shadow:var(--clay-sm)}
+.btn:active{transform:translateY(1px);box-shadow:var(--press)}
+.btn.alt:active{box-shadow:var(--dent)}
+.btn:disabled{opacity:.55;box-shadow:none;transform:none;cursor:default}
+.chips{gap:9px}
+.chip{border:0;background:var(--card);padding:6px 13px;box-shadow:var(--clay-sm)}
+.chip[aria-pressed=true]{background:var(--accent);box-shadow:var(--press)}
+.chip:disabled{box-shadow:var(--dent)}
+select,input[type=text],input[type=number],textarea{border:0;border-radius:15px;padding:11px 13px;box-shadow:var(--dent)}
+.task input[type=checkbox],.habit input,#sheet input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:25px;height:25px;margin:0;border-radius:9px;background:var(--card) center/16px no-repeat;box-shadow:var(--dent);cursor:pointer}
+.task input[type=checkbox]:checked,.habit input:checked,#sheet input[type=checkbox]:checked{background-color:var(--accent);background-image:var(--tick);box-shadow:var(--puff)}
+.meter{height:13px;border-radius:13px;box-shadow:var(--dent)}
+.meter i{border-radius:13px;box-shadow:inset 1px 1px 3px rgba(255,255,255,.4),inset -1px -2px 4px rgba(0,0,0,.25)}
+
+/* focus timer, bottom bar, sheets */
+.timer{display:flex;align-items:center;justify-content:center;width:236px;height:236px;margin:20px auto;border-radius:50%;background:var(--card);font-size:62px;box-shadow:inset 7px 7px 15px var(--hi),inset -10px -11px 20px var(--lo),0 18px 30px -10px var(--drop)}
+.app{padding-bottom:calc(106px + env(safe-area-inset-bottom))}
+nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;padding:7px;border:0;border-radius:28px;box-shadow:var(--clay)}
+nav button{border-radius:20px;padding:6px 0}
+nav button[aria-current=page]{background:var(--soft);box-shadow:var(--clay-sm)}
+#sheet form,#sheet .panel{border-radius:34px 34px 0 0;box-shadow:inset 4px 4px 10px var(--hi),0 -10px 30px rgba(0,0,0,.25)}
+#ghost{box-shadow:var(--puff)}
+#tip{border-radius:10px;box-shadow:var(--clay-sm)}
+</style>
 <nav id="nav"></nav>
 <div id="sheet" role="dialog" aria-modal="true"></div>
-<div id="ghost" style="position:fixed;display:none;pointer-events:none;z-index:20;background:var(--accent);color:var(--on);padding:6px 12px;border-radius:8px;font-size:13px"></div>
+<div id="ghost" style="position:fixed;display:none;pointer-events:none;z-index:20;background:var(--accent);color:var(--on);padding:6px 12px;border-radius:999px;font-size:13px"></div>
 
 <script>
 'use strict';
@@ -305,7 +377,7 @@ function render(){
   sky.style.background=`linear-gradient(${SKY[D.cur.name][0]},${SKY[D.cur.name][1]})`;
   $('cityBtn').textContent=S.settings.city+' ▾';
   let hijri=''; try{hijri=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:city()[2]}).format(D.t)}catch(e){}
-  $('date').innerHTML=`${fmt(D.t,{weekday:'short',day:'numeric',month:'short'})}<br>${hijri}`;
+  $('date').innerHTML=`<span>${fmt(D.t,{weekday:'short',day:'numeric',month:'short'})}</span><span>${hijri}</span>`;
   $('ribbon').innerHTML=D.blocks.map(b=>`<button style="flex:${b.min} 1 0" class="${b===D.cur?'cur':''}" data-act="peek" data-id="${b.name}" aria-label="Preview ${b.name} block">${b.min>130?b.name:b.name[0]}</button>`).join('')+'<span class="needle" id="needle"></span>';
   $('try').innerHTML=`<button class="ghost" data-act="try" data-id="wind">Try wind-down</button><button class="ghost" data-act="try" data-id="adhan">Try adhan</button>${offset?`<button class="ghost" data-act="live">Previewing ${clock(D.t)}. Back to now</button>`:''}`;
   $('main').innerHTML=VIEWS[tab](D);
